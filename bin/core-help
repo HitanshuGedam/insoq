@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+GREEN='\033[1;38;2;128;230;176m'
+AMBER='\033[1;38;2;214;164;75m'
+DIM='\033[38;2;82;122;82m'
+RESET='\033[0m'
+
+printf '\n'
+printf "${GREEN}  0x CORE${RESET} ${AMBER}:: COMMAND REFERENCE${RESET}\n"
+printf "${DIM}  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}\n\n"
+
+printf "${AMBER}  NAVIGATION${RESET}\n"
+printf "  ..             Move up one directory\n"
+printf "  ...            Move up two directories\n"
+printf "  c              Clear terminal\n\n"
+
+printf "${AMBER}  FILE OPERATIONS${RESET}\n"
+printf "  ll             Detailed file listing\n"
+printf "  la             Show hidden files\n"
+printf "  ftype FILE     Identify file type\n\n"
+
+printf "${AMBER}  TEXT ANALYSIS${RESET}\n"
+printf "  grep           Search text with color\n"
+printf "  str FILE       Extract readable strings\n\n"
+
+printf "${AMBER}  HEX & CRYPTOGRAPHY${RESET}\n"
+printf "  hex FILE       Display hexadecimal bytes\n"
+printf "  sha256 FILE    Calculate SHA-256 hash\n\n"
+
+printf "${DIM}  ─────────────────────────────────────${RESET}\n"
+printf "${GREEN}  ∴ COMPUTE${RESET}\n\n"

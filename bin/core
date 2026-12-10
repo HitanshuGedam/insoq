@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+CORE_BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+
+case "${1:-help}" in
+
+  help)
+    exec "$CORE_BIN_DIR/core-help"
+    ;;
+
+  aliases)
+    printf '\n  0x CORE :: ALIASES\n\n'
+    printf '  ..       Move up one directory\n'
+    printf '  ...      Move up two directories\n'
+    printf '  c        Clear terminal\n'
+    printf '  ll       Detailed listing\n'
+    printf '  la       Show hidden files\n'
+    printf '  hex      Hexadecimal inspection\n'
+    printf '  sha256   SHA-256 hashing\n'
+    printf '  ftype    File identification\n'
+    printf '  str      Extract readable strings\n\n'
+    ;;
+
+
+  analyze)
+    target="${2:-}"
+    save_report=false
+    report_path=""
+
+    if [[ -z "$target" ]]; then
+      printf '\n  Usage: core analyze FILE [--save [REPORT_PATH]]\n\n'
+      exit 1
+    fi
+
+    if [[ "${3:-}" == "--save" ]]; then
+      save_report=true
+      report_path="${4:-}"
+
+      if [[ $# -gt 4 ]]; then
+        printf "\n  Error: Too many arguments.\n"
+        printf "  Usage: core analyze FILE [--save [REPORT_PATH]]\n\n"
+        exit 1
+      fi
+
+      if [[ -z "$report_path" ]]; then
+        filename="$(basename -- "$target")"
+        report_path="./${filename}.analysis.txt"
+      fi
+    elif [[ $# -gt 2 ]]; then
+      printf '\n  Error: Invalid arguments.\n'
+      printf '  Usage: core analyze FILE [--save [REPORT_PATH]]\n\n'
+      exit 1
+    fi
+
+    [[ "$target" != /* ]] && target="./$target"
+
+    if [[ ! -f "$target" ]]; then
+      printf '\n  Error: File not found or not a regular file.\n\n'
+      exit 1
+    fi
+
+    for tool in file stat sha256sum strings xxd mktemp; do
+      if ! command -v "$tool" >/dev/null 2>&1; then
+        printf '\n  Missing dependency: %s\n\n' "$tool"
+        exit 1
+      fi
+    done
+
+    if [[ "$save_report" == true ]]; then
+      if [[ -e "$report_path" || -L "$report_path" ]]; then
+        printf '\n  Error: Report already exists. Refusing to overwrite.\n\n'
+        exit 1
+      fi
+
+      report_dir="$(dirname -- "$report_path")"
+
+      if [[ ! -d "$report_dir" || ! -w "$report_dir" ]]; then
+        printf '\n  Error: Report directory does not exist or is not writable.\n\n'
+        exit 1
+      fi
+
+      temp_report="$(mktemp "${report_dir}/.core-report.XXXXXX")" || {
+        printf '\n  Error: Could not create temporary report.\n\n'
+        exit 1
+      }
+
+    fi
+
+    if [[ "$save_report" == true ]]; then
+      exec 3>&1
+      exec > "$temp_report"
+    fi
+
+    analysis_time="$(date '+%Y-%m-%d %H:%M:%S %Z')"
+    file_name="$(basename -- "$target")"
+    file_size="$(stat -c '%s bytes' -- "$target")"
+    file_hash="$(sha256sum -- "$target")"
+    file_hash="${file_hash%% *}"
+
+    printf '\n  0x CORE :: ANALYSIS REPORT\n'
+    printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
+    printf '  Tool:       0x CORE v1.1.0\n'
+    printf '  Analyzed:   %s\n' "$analysis_time"
+    printf '  File:       %s\n' "$file_name"
+    printf '  Size:       %s\n' "$file_size"
+    printf '  SHA-256:    %s\n' "$file_hash"
+    printf '  ─────────────────────────────────────\n'
+
+    printf '\n  0x CORE :: FILE ANALYSIS\n'
+    printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
+
+    printf '\n  [01] FILE IDENTIFICATION\n'
+    file -- "$target"
+
+    printf '\n  [02] MAGIC-BYTE SIGNATURE\n'
+
+    magic_bytes="$(xxd -p -l 8 "$target" | tr -d '\n' | tr '[:upper:]' '[:lower:]')"
+
+    case "$magic_bytes" in
+      89504e470d0a1a0a*) detected="PNG image" ;;
+      ffd8ff*) detected="JPEG image" ;;
+      474946383761*|474946383961*) detected="GIF image" ;;
+      25504446*) detected="PDF document" ;;
+      504b0304*|504b0506*|504b0708*) detected="ZIP archive" ;;
+      1f8b*) detected="GZIP archive" ;;
+      7f454c46*) detected="ELF executable" ;;
+      4d5a*) detected="MZ executable header (DOS/Windows family)" ;;
+      377abcaf271c*) detected="7-Zip archive" ;;
+      526172211a0700*|526172211a0701*) detected="RAR archive" ;;
+      *) detected="Unknown / unrecognized signature" ;;
+    esac
+
+    printf '  Bytes:  %s\n' "${magic_bytes:-<empty>}"
+    printf '  Format: %s\n' "$detected"
+
+    printf '\n  [03] FILE SIZE\n'
+    stat -c '%s bytes' -- "$target"
+
+    printf '\n  [04] SHA-256\n'
+    sha256sum -- "$target"
+
+    printf '\n  [05] READABLE STRINGS (first 20)\n'
+    strings -n 6 -- "$target" | head -n 20
+
+    printf '\n  [06] HEX PREVIEW (first 128 bytes)\n'
+    xxd -g 1 -l 128 "$target"
+
+    printf '\n  [07] ENTROPY ANALYSIS\n'
+      "$CORE_BIN_DIR/core-entropy" "$target"
+
+    printf '\n  ─────────────────────────────────────\n'
+    printf '  NOTE: These results are indicators, not a malware verdict.\n'
+    printf '  File signatures and entropy alone cannot establish safety.\n'
+
+    printf '  ∴ ANALYSIS COMPLETE\n\n'
+
+    if [[ "$save_report" == true ]]; then
+      exec 1>&3 3>&-
+
+      if ! cat -- "$temp_report"; then
+        rm -f -- "$temp_report"
+        printf "
+  Error: Could not display report.
+
+" >&2
+        exit 1
+      fi
+
+      if [[ -e "$report_path" || -L "$report_path" ]]; then
+        rm -f -- "$temp_report"
+        printf "
+  Error: Report appeared during analysis; refusing to overwrite.
+
+" >&2
+        exit 1
+      fi
+
+      if ! ln -T -- "$temp_report" "$report_path"; then
+        rm -f -- "$temp_report"
+        printf "
+  Error: Could not publish report.
+
+" >&2
+        exit 1
+      fi
+
+      rm -f -- "$temp_report"
+      printf "  Report saved: %s
+
+" "$report_path"
+    fi
+    ;;
+
+  version)
+    printf '\n  0x CORE TOOLKIT  v1.1.0\n\n'
+    ;;
+
+  about)
+    printf '\n  0x CORE\n'
+    printf '  HEX  ·  BINARY  ·  EXECUTION\n'
+    printf '  ∴ COMPUTE\n\n'
+    ;;
+
+  *)
+    printf '\n  Unknown command: %s\n' "$1"
+    printf '  Run: core help\n\n'
+    exit 1
+    ;;
+
+esac
