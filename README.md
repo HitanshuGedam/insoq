@@ -30,6 +30,36 @@ INSOQ brings several useful file-analysis operations together in a simple termin
 - `binutils` (`strings`)
 - `xxd`
 
+## Installation
+
+Clone the repository:
+
+```bash
+git clone YOUR_REPOSITORY_URL
+cd insoq
+```
+
+Replace `YOUR_REPOSITORY_URL` with your actual GitHub repository URL.
+
+Run directly without installing:
+
+```bash
+./bin/insoq help
+```
+
+From the root of the cloned repository, install the commands for your current user:
+
+```bash
+mkdir -p ~/.local/bin
+install -m 755 bin/insoq ~/.local/bin/insoq
+install -m 755 bin/insoq-entropy ~/.local/bin/insoq-entropy
+install -m 755 bin/insoq-help ~/.local/bin/insoq-help
+```
+
+Ensure `~/.local/bin` is in your `PATH`.
+
+Then run `insoq help`.
+
 ## Project structure
 
 ```text
@@ -39,6 +69,7 @@ insoq/
 │   ├── insoq-entropy
 │   └── insoq-help
 ├── tests/
+│   └── test-insoq.sh
 ├── README.md
 ├── CHANGELOG.md
 ├── LICENSE
