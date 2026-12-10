@@ -16,7 +16,7 @@ venv/
 
 # Test artifacts
 test-report.txt
-core-dangling-link-test.txt
+insoq-dangling-link-test.txt
 
 # Editor and OS files
 .vscode/

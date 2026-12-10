@@ -3,8 +3,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-CORE="$ROOT_DIR/bin/core"
-ENTROPY="$ROOT_DIR/bin/core-entropy"
+INSOQ="$ROOT_DIR/bin/insoq"
+INSOQ_ENTROPY="$ROOT_DIR/bin/insoq-entropy"
 
 TEST_DIR="$(mktemp -d)"
 trap 'rm -rf -- "$TEST_DIR"' EXIT
@@ -22,13 +22,13 @@ fail() {
     ((FAIL += 1))
 }
 
-printf '\n  0x CORE :: TEST SUITE\n'
+printf '\n  INSOQ :: TEST SUITE\n'
 printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n'
 
 # Test 1: Repeated-byte entropy
 python3 -c "open('$TEST_DIR/repeated.bin', 'wb').write(b'A' * 4096)"
 
-if "$ENTROPY" "$TEST_DIR/repeated.bin" | grep -q '0.0000 bits/byte'; then
+if "$INSOQ_ENTROPY" "$TEST_DIR/repeated.bin" | grep -q '0.0000 bits/byte'; then
     pass "Repeated-byte entropy"
 else
     fail "Repeated-byte entropy"
@@ -37,7 +37,7 @@ fi
 # Test 2: Uniform-byte entropy
 python3 -c "open('$TEST_DIR/uniform.bin', 'wb').write(bytes(range(256)) * 16)"
 
-if "$ENTROPY" "$TEST_DIR/uniform.bin" | grep -q '8.0000 bits/byte'; then
+if "$INSOQ_ENTROPY" "$TEST_DIR/uniform.bin" | grep -q '8.0000 bits/byte'; then
     pass "Uniform-byte entropy"
 else
     fail "Uniform-byte entropy"
@@ -46,16 +46,16 @@ fi
 # Test 3: Empty-file entropy
 : > "$TEST_DIR/empty.bin"
 
-if "$ENTROPY" "$TEST_DIR/empty.bin" | grep -q '0.0000 bits/byte'; then
+if "$INSOQ_ENTROPY" "$TEST_DIR/empty.bin" | grep -q '0.0000 bits/byte'; then
     pass "Empty-file entropy"
 else
     fail "Empty-file entropy"
 fi
 
 # Test 4: Basic file analysis
-printf '0x CORE test file\nBinary analysis practice.\n' > "$TEST_DIR/sample.txt"
+printf 'INSOQ test file\nBinary analysis practice.\n' > "$TEST_DIR/sample.txt"
 
-if "$CORE" analyze "$TEST_DIR/sample.txt" > "$TEST_DIR/analysis.txt" &&
+if "$INSOQ" analyze "$TEST_DIR/sample.txt" > "$TEST_DIR/analysis.txt" &&
    grep -q 'FILE ANALYSIS' "$TEST_DIR/analysis.txt" &&
    grep -q 'SHA-256' "$TEST_DIR/analysis.txt" &&
    grep -q 'ENTROPY ANALYSIS' "$TEST_DIR/analysis.txt"; then
@@ -65,7 +65,7 @@ else
 fi
 
 # Test 5: Report generation
-if "$CORE" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/report.txt" >/dev/null &&
+if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/report.txt" >/dev/null &&
    [[ -s "$TEST_DIR/report.txt" ]] &&
    grep -q 'ANALYSIS REPORT' "$TEST_DIR/report.txt"; then
     pass "Report generation"
@@ -74,14 +74,14 @@ else
 fi
 
 # Test 6: Existing report protection
-if "$CORE" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/report.txt" >/dev/null 2>&1; then
+if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/report.txt" >/dev/null 2>&1; then
     fail "Existing report protection"
 else
     pass "Existing report protection"
 fi
 
 # Test 7: Invalid extra arguments
-if "$CORE" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/extra.txt" extra >/dev/null 2>&1; then
+if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/extra.txt" extra >/dev/null 2>&1; then
     fail "Invalid argument rejection"
 else
     pass "Invalid argument rejection"
@@ -90,7 +90,7 @@ fi
 # Test 8: Dangling symbolic-link protection
 ln -s "$TEST_DIR/nonexistent" "$TEST_DIR/dangling.txt"
 
-if "$CORE" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/dangling.txt" >/dev/null 2>&1; then
+if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/dangling.txt" >/dev/null 2>&1; then
     fail "Dangling symbolic-link protection"
 else
     pass "Dangling symbolic-link protection"

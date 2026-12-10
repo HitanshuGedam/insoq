@@ -6,7 +6,7 @@ DIM='\033[38;2;82;122;82m'
 RESET='\033[0m'
 
 printf '\n'
-printf "${GREEN}  0x CORE${RESET} ${AMBER}:: COMMAND REFERENCE${RESET}\n"
+printf "${GREEN}  INSOQ${RESET} ${AMBER}:: COMMAND REFERENCE${RESET}\n"
 printf "${DIM}  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}\n\n"
 
 printf "${AMBER}  NAVIGATION${RESET}\n"

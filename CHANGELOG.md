@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to 0x CORE will be documented here.
+All notable changes to INSOQ will be documented here.
 
 ## [Unreleased]
 
