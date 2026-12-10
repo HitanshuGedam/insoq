@@ -35,7 +35,7 @@ INSOQ brings several useful file-analysis operations together in a simple termin
 Clone the repository:
 
 ```bash
-git clone [YOUR_REPOSITORY_URL](https://github.com/HitanshuGedam/insoq)
+git clone https://github.com/HitanshuGedam/insoq
 cd insoq
 ```
 
