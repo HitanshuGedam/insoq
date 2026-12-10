@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 if len(sys.argv) != 2:
-    print("Usage: core-entropy FILE", file=sys.stderr)
+    print("Usage: insoq-entropy FILE", file=sys.stderr)
     sys.exit(1)
 
 target = Path(sys.argv[1])

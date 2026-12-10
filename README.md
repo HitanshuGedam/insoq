@@ -1,10 +1,10 @@
-# 0x CORE
+# INSOQ
 
-**HEX · BINARY · EXECUTION**
+**Explore. Inspect. Understand.**
 
 A lightweight command-line toolkit for file inspection and basic binary analysis, built with Bash and Python.
 
-0x CORE brings several useful file-analysis operations together in a simple terminal interface.
+INSOQ brings several useful file-analysis operations together in a simple terminal interface.
 
 > **Project status: Experimental**
 >
@@ -33,12 +33,11 @@ A lightweight command-line toolkit for file inspection and basic binary analysis
 ## Project structure
 
 ```text
-0x-core/
+insoq/
 ├── bin/
-│   ├── core
-│   ├── core-entropy
-│   └── core-help
-├── docs/
+│   ├── insoq
+│   ├── insoq-entropy
+│   └── insoq-help
 ├── tests/
 ├── README.md
 ├── CHANGELOG.md
@@ -51,44 +50,44 @@ A lightweight command-line toolkit for file inspection and basic binary analysis
 Run the toolkit directly from its repository:
 
 ```bash
-bash bin/core
+./bin/insoq
 ```
 
 Display available commands:
 
 ```bash
-bash bin/core help
+./bin/insoq help
 ```
 
 Inspect a file:
 
 ```bash
-bash bin/core analyze sample.bin
+./bin/insoq analyze sample.bin
 ```
 
 Save an analysis report:
 
 ```bash
-bash bin/core analyze sample.bin --save
+./bin/insoq analyze sample.bin --save
 ```
 
 Choose a report destination:
 
 ```bash
-bash bin/core analyze sample.bin --save reports/sample-report.txt
+./bin/insoq analyze sample.bin --save reports/sample-report.txt
 ```
 
 Calculate entropy independently:
 
 ```bash
-bin/core-entropy sample.bin
+./bin/insoq-entropy sample.bin
 ```
 
 Display version and project information:
 
 ```bash
-bash bin/core version
-bash bin/core about
+./bin/insoq version
+./bin/insoq about
 ```
 
 ## Understanding entropy
@@ -105,7 +104,7 @@ High entropy does not prove that a file is encrypted, packed, or malicious. Comp
 
 ## Important limitations
 
-0x CORE is an educational file-inspection toolkit, not a malware detection engine.
+INSOQ is an educational file-inspection toolkit, not a malware detection engine.
 
 - File signatures are indicators, not proof of file authenticity.
 - File identification utilities can make heuristic guesses.
@@ -126,7 +125,7 @@ Contributions, bug reports, and suggestions are welcome.
 Run the automated test suite from the repository root:
 
 ```bash
-./tests/test-core.sh
+./tests/test-insoq.sh
 ```
 
 The test suite creates temporary benign files and checks entropy calculations, file analysis, report generation, argument validation, and report overwrite protection.

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-CORE_BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+INSOQ_BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 
 case "${1:-help}" in
 
   help)
-    exec "$CORE_BIN_DIR/core-help"
+    exec "$INSOQ_BIN_DIR/insoq-help"
     ;;
 
   aliases)
-    printf '\n  0x CORE :: ALIASES\n\n'
+    printf '\n  INSOQ :: ALIASES\n\n'
     printf '  ..       Move up one directory\n'
     printf '  ...      Move up two directories\n'
     printf '  c        Clear terminal\n'
@@ -28,7 +28,7 @@ case "${1:-help}" in
     report_path=""
 
     if [[ -z "$target" ]]; then
-      printf '\n  Usage: core analyze FILE [--save [REPORT_PATH]]\n\n'
+      printf '\n  Usage: insoq analyze FILE [--save [REPORT_PATH]]\n\n'
       exit 1
     fi
 
@@ -38,7 +38,7 @@ case "${1:-help}" in
 
       if [[ $# -gt 4 ]]; then
         printf "\n  Error: Too many arguments.\n"
-        printf "  Usage: core analyze FILE [--save [REPORT_PATH]]\n\n"
+        printf "  Usage: insoq analyze FILE [--save [REPORT_PATH]]\n\n"
         exit 1
       fi
 
@@ -48,7 +48,7 @@ case "${1:-help}" in
       fi
     elif [[ $# -gt 2 ]]; then
       printf '\n  Error: Invalid arguments.\n'
-      printf '  Usage: core analyze FILE [--save [REPORT_PATH]]\n\n'
+      printf '  Usage: insoq analyze FILE [--save [REPORT_PATH]]\n\n'
       exit 1
     fi
 
@@ -79,7 +79,7 @@ case "${1:-help}" in
         exit 1
       fi
 
-      temp_report="$(mktemp "${report_dir}/.core-report.XXXXXX")" || {
+      temp_report="$(mktemp "${report_dir}/.insoq-report.XXXXXX")" || {
         printf '\n  Error: Could not create temporary report.\n\n'
         exit 1
       }
@@ -97,16 +97,16 @@ case "${1:-help}" in
     file_hash="$(sha256sum -- "$target")"
     file_hash="${file_hash%% *}"
 
-    printf '\n  0x CORE :: ANALYSIS REPORT\n'
+    printf '\n  INSOQ :: ANALYSIS REPORT\n'
     printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
-    printf '  Tool:       0x CORE v1.1.0\n'
+    printf '  Tool:       INSOQ v1.1.0\n'
     printf '  Analyzed:   %s\n' "$analysis_time"
     printf '  File:       %s\n' "$file_name"
     printf '  Size:       %s\n' "$file_size"
     printf '  SHA-256:    %s\n' "$file_hash"
     printf '  ─────────────────────────────────────\n'
 
-    printf '\n  0x CORE :: FILE ANALYSIS\n'
+    printf '\n  INSOQ :: FILE ANALYSIS\n'
     printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
 
     printf '\n  [01] FILE IDENTIFICATION\n'
@@ -146,7 +146,7 @@ case "${1:-help}" in
     xxd -g 1 -l 128 "$target"
 
     printf '\n  [07] ENTROPY ANALYSIS\n'
-      "$CORE_BIN_DIR/core-entropy" "$target"
+      "$INSOQ_BIN_DIR/insoq-entropy" "$target"
 
     printf '\n  ─────────────────────────────────────\n'
     printf '  NOTE: These results are indicators, not a malware verdict.\n'
@@ -192,18 +192,19 @@ case "${1:-help}" in
     ;;
 
   version)
-    printf '\n  0x CORE TOOLKIT  v1.1.0\n\n'
+    printf '\n  INSOQ TOOLKIT  v1.1.0\n\n'
     ;;
 
   about)
-    printf '\n  0x CORE\n'
-    printf '  HEX  ·  BINARY  ·  EXECUTION\n'
-    printf '  ∴ COMPUTE\n\n'
+    printf '\n  INSOQ\n'
+    printf '  Explore. Inspect. Understand.\n'
+    printf '\n  LIGHTWEIGHT FILE INTELLIGENCE\n'
+    printf '  ∴ INSPECT\n\n'
     ;;
 
   *)
     printf '\n  Unknown command: %s\n' "$1"
-    printf '  Run: core help\n\n'
+    printf '  Run: insoq help\n\n'
     exit 1
     ;;
 
