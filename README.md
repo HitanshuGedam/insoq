@@ -15,12 +15,12 @@ INSOQ brings essential file-analysis operations together in a simple terminal in
 ## Features
 
 - **File identification** — identify file types using the system `file` utility.
-- **Magic-byte inspection** — compare file signatures against a collection of known formats.
+- **Magic-byte inspection** — recognize signatures for PNG, JPEG, GIF, PDF, ZIP, GZIP, ELF, Windows executables, 7-Zip, RAR, BMP, TIFF, ICO, and SQLite.
 - **File metadata** — display file size, analysis timestamp, and SHA-256 hash.
 - **String extraction** — extract readable strings from files.
 - **Hexadecimal preview** — inspect the first 128 bytes of a file.
-- **Entropy analysis** — calculate Shannon entropy in bits per byte.
-- **Report generation** — save analysis output to a text report without overwriting an existing destination.
+- **Entropy analysis** — calculate Shannon entropy in bits per byte using memory-efficient 1 MB chunked reading.
+- **Report generation** — save analysis output to a text report without overwriting an existing destination. Without a custom path, the report is saved as `./FILENAME.analysis.txt` in the current directory.
 
 ---
 
@@ -204,11 +204,10 @@ Run the automated test suite from the repository root:
 
 The test suite creates temporary benign files and checks:
 
-- Entropy calculations.
-- File analysis.
-- Report generation.
-- Existing report protection.
-- Invalid argument handling.
+- Repeated-byte, uniform-byte, empty-file, and chunk-boundary entropy calculations.
+- File analysis and report generation.
+- Existing report protection and invalid argument handling.
+- BMP, TIFF, ICO, and SQLite signature recognition.
 - Symbolic-link edge cases.
 
 No external test framework is required.

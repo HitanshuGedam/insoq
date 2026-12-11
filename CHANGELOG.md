@@ -6,9 +6,17 @@ All notable changes to INSOQ will be documented here.
 
 ### Planned
 - Structured analysis summaries.
-- Expanded file-format recognition.
-- Improved input validation and error handling.
-- Additional test coverage for edge cases.
+- Further input validation and error handling.
+
+## [1.2.0] - 2026-12-11
+
+### Added
+- BMP, TIFF, ICO, and SQLite file-signature recognition.
+
+### Improved
+- Memory-efficient Shannon entropy calculation using 1 MB chunks.
+- Automated test coverage, expanded from 8 to 14 tests.
+- CLI help documentation for file analysis and report generation.
 
 ## [1.1.0] - Development release
 

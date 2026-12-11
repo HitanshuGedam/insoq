@@ -99,7 +99,7 @@ case "${1:-help}" in
 
     printf '\n  INSOQ :: ANALYSIS REPORT\n'
     printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
-    printf '  Tool:       INSOQ v1.1.0\n'
+    printf '  Tool:       INSOQ v1.2.0\n'
     printf '  Analyzed:   %s\n' "$analysis_time"
     printf '  File:       %s\n' "$file_name"
     printf '  Size:       %s\n' "$file_size"
@@ -114,7 +114,7 @@ case "${1:-help}" in
 
     printf '\n  [02] MAGIC-BYTE SIGNATURE\n'
 
-    magic_bytes="$(xxd -p -l 8 "$target" | tr -d '\n' | tr '[:upper:]' '[:lower:]')"
+    magic_bytes="$(xxd -p -l 16 "$target" | tr -d '\n' | tr '[:upper:]' '[:lower:]')"
 
     case "$magic_bytes" in
       89504e470d0a1a0a*) detected="PNG image" ;;
@@ -127,6 +127,11 @@ case "${1:-help}" in
       4d5a*) detected="MZ executable header (DOS/Windows family)" ;;
       377abcaf271c*) detected="7-Zip archive" ;;
       526172211a0700*|526172211a0701*) detected="RAR archive" ;;
+      424d*) detected="BMP image" ;;
+      49492a00*) detected="TIFF image (little-endian)" ;;
+      4d4d002a*) detected="TIFF image (big-endian)" ;;
+      00000100*) detected="ICO image" ;;
+      53514c69746520666f726d6174203300*) detected="SQLite database" ;;
       *) detected="Unknown / unrecognized signature" ;;
     esac
 
@@ -192,7 +197,7 @@ case "${1:-help}" in
     ;;
 
   version)
-    printf '\n  INSOQ TOOLKIT  v1.1.0\n\n'
+    printf '\n  INSOQ TOOLKIT  v1.2.0\n\n'
     ;;
 
   about)

@@ -52,7 +52,18 @@ else
     fail "Empty-file entropy"
 fi
 
-# Test 4: Basic file analysis
+
+# Test 4: Entropy across chunk boundaries
+python3 -c "from pathlib import Path; Path('$TEST_DIR/boundary.bin').write_bytes(b'A' * 1048576 + b'B' * 1048576)"
+
+if "$INSOQ_ENTROPY" "$TEST_DIR/boundary.bin" | grep '1.0000 bits/byte' >/dev/null; then
+    pass "Chunk-boundary entropy"
+else
+    fail "Chunk-boundary entropy"
+fi
+
+
+# Test 5: Basic file analysis
 printf 'INSOQ test file\nBinary analysis practice.\n' > "$TEST_DIR/sample.txt"
 
 if "$INSOQ" analyze "$TEST_DIR/sample.txt" > "$TEST_DIR/analysis.txt" &&
@@ -64,7 +75,7 @@ else
     fail "Basic file analysis"
 fi
 
-# Test 5: Report generation
+# Test 6: Report generation
 if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/report.txt" >/dev/null &&
    [[ -s "$TEST_DIR/report.txt" ]] &&
    grep -q 'ANALYSIS REPORT' "$TEST_DIR/report.txt"; then
@@ -73,21 +84,61 @@ else
     fail "Report generation"
 fi
 
-# Test 6: Existing report protection
+# Test 7: Existing report protection
 if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/report.txt" >/dev/null 2>&1; then
     fail "Existing report protection"
 else
     pass "Existing report protection"
 fi
 
-# Test 7: Invalid extra arguments
+# Test 8: Invalid extra arguments
 if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/extra.txt" extra >/dev/null 2>&1; then
     fail "Invalid argument rejection"
 else
     pass "Invalid argument rejection"
 fi
 
-# Test 8: Dangling symbolic-link protection
+# Test 9: BMP signature
+printf "\x42\x4d" > "$TEST_DIR/sample.bmp"
+if "$INSOQ" analyze "$TEST_DIR/sample.bmp" 2>/dev/null | grep "BMP image" >/dev/null; then
+    pass "BMP signature detection"
+else
+    fail "BMP signature detection"
+fi
+
+# Test 10: TIFF little-endian signature
+printf "\x49\x49\x2a\x00" > "$TEST_DIR/sample-le.tiff"
+if "$INSOQ" analyze "$TEST_DIR/sample-le.tiff" 2>/dev/null | grep "TIFF image (little-endian)" >/dev/null; then
+    pass "TIFF little-endian signature detection"
+else
+    fail "TIFF little-endian signature detection"
+fi
+
+# Test 11: TIFF big-endian signature
+printf "\x4d\x4d\x00\x2a" > "$TEST_DIR/sample-be.tiff"
+if "$INSOQ" analyze "$TEST_DIR/sample-be.tiff" 2>/dev/null | grep "TIFF image (big-endian)" >/dev/null; then
+    pass "TIFF big-endian signature detection"
+else
+    fail "TIFF big-endian signature detection"
+fi
+
+# Test 12: ICO signature
+printf "\x00\x00\x01\x00" > "$TEST_DIR/sample.ico"
+if "$INSOQ" analyze "$TEST_DIR/sample.ico" 2>/dev/null | grep "ICO image" >/dev/null; then
+    pass "ICO signature detection"
+else
+    fail "ICO signature detection"
+fi
+
+# Test 13: SQLite signature
+printf "SQLite format 3\x00" > "$TEST_DIR/sample.db"
+if "$INSOQ" analyze "$TEST_DIR/sample.db" 2>/dev/null | grep "SQLite database" >/dev/null; then
+    pass "SQLite signature detection"
+else
+    fail "SQLite signature detection"
+fi
+
+# Test 14: Dangling symbolic-link protection
 ln -s "$TEST_DIR/nonexistent" "$TEST_DIR/dangling.txt"
 
 if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/dangling.txt" >/dev/null 2>&1; then

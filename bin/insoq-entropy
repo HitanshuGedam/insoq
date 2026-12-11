@@ -5,27 +5,43 @@ import math
 from collections import Counter
 from pathlib import Path
 
-if len(sys.argv) != 2:
-    print("Usage: insoq-entropy FILE", file=sys.stderr)
-    sys.exit(1)
+CHUNK_SIZE = 1024 * 1024  # 1 MB
 
-target = Path(sys.argv[1])
 
-try:
-    data = target.read_bytes()
-except OSError as error:
-    print(f"Error: {error}", file=sys.stderr)
-    sys.exit(1)
+def calculate_entropy(target):
+    counts = Counter()
+    total = 0
 
-if not data:
-    entropy = 0.0
-else:
-    counts = Counter(data)
-    total = len(data)
+    with target.open("rb") as stream:
+        while chunk := stream.read(CHUNK_SIZE):
+            counts.update(chunk)
+            total += len(chunk)
 
-    entropy = -sum(
+    if total == 0:
+        return 0.0
+
+    return -sum(
         (count / total) * math.log2(count / total)
         for count in counts.values()
     )
 
-print(f"  Shannon entropy: {max(0.0, entropy):.4f} bits/byte")
+
+def main():
+    if len(sys.argv) != 2:
+        print("Usage: insoq-entropy FILE", file=sys.stderr)
+        return 1
+
+    target = Path(sys.argv[1])
+
+    try:
+        entropy = calculate_entropy(target)
+    except OSError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+    print(f"  Shannon entropy: {max(0.0, entropy):.4f} bits/byte")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
