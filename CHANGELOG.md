@@ -4,6 +4,12 @@ All notable changes to INSOQ will be documented here.
 
 ## [Unreleased]
 
+### Improved
+- Structural validation for BMP and Windows PE signatures to reduce false-positive detection.
+- Terminal-safe filename display and file-identification output.
+- Centralized toolkit version definition.
+- Documented atomic report generation and added failure-path coverage for report and temporary-file cleanup.
+
 ### Planned
 - Structured analysis summaries.
 - Further input validation and error handling.

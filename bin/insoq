@@ -8,6 +8,73 @@ INSOQ_BIN_DIR="${INSOQ_SOURCE%/*}"
 INSOQ_BIN_DIR="$(cd -- "$INSOQ_BIN_DIR" && pwd)"
 unset INSOQ_SOURCE
 
+INSOQ_VERSION="1.2.0"
+
+
+is_valid_pe() {
+  python3 -c '
+import struct
+import sys
+
+try:
+    with open(sys.argv[1], "rb") as f:
+        header = f.read(64)
+
+        if len(header) < 64 or header[:2] != b"MZ":
+            sys.exit(1)
+
+        pe_offset, = struct.unpack("<I", header[60:64])
+
+        if pe_offset < 64:
+            sys.exit(1)
+
+        f.seek(pe_offset)
+        if f.read(4) != b"PE\x00\x00":
+            sys.exit(1)
+
+except (OSError, struct.error):
+    sys.exit(1)
+
+sys.exit(0)
+' "$1"
+}
+
+
+is_valid_bmp() {
+  python3 -c '
+import os
+import struct
+import sys
+
+try:
+    with open(sys.argv[1], "rb") as f:
+        header = f.read(18)
+
+    if len(header) < 18 or header[:2] != b"BM":
+        sys.exit(1)
+
+    declared_size, = struct.unpack("<I", header[2:6])
+    pixel_offset, = struct.unpack("<I", header[10:14])
+    dib_size, = struct.unpack("<I", header[14:18])
+
+    actual_size = os.path.getsize(sys.argv[1])
+
+    if declared_size != actual_size:
+        sys.exit(1)
+
+    if dib_size < 12 or 14 + dib_size > actual_size:
+        sys.exit(1)
+
+    if pixel_offset < 14 + dib_size or pixel_offset > actual_size:
+        sys.exit(1)
+
+except (OSError, struct.error):
+    sys.exit(1)
+
+sys.exit(0)
+' "$1"
+}
+
 
 case "${1:-help}" in
 
@@ -121,9 +188,9 @@ case "${1:-help}" in
 
     printf '\n  INSOQ :: ANALYSIS REPORT\n'
     printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
-    printf '  Tool:       INSOQ v1.2.0\n'
+    printf '  Tool:       INSOQ v%s\n' "$INSOQ_VERSION"
     printf '  Analyzed:   %s\n' "$analysis_time"
-    printf '  File:       %s\n' "$file_name"
+    printf '  File:       %q\n' "$file_name"
     printf '  Size:       %s\n' "$file_size"
     printf '  SHA-256:    %s\n' "$file_hash"
     printf '  ─────────────────────────────────────\n'
@@ -132,10 +199,11 @@ case "${1:-help}" in
     printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
 
     printf '\n  [01] FILE IDENTIFICATION\n'
-    if ! file -- "$target"; then
+    if ! file_description="$(file -b -- "$target")"; then
       printf "\n  Error: File identification failed.\n\n" >&2
       exit 1
     fi
+    printf '  %s\n' "$file_description"
 
     printf '\n  [02] MAGIC-BYTE SIGNATURE\n'
 
@@ -154,10 +222,24 @@ case "${1:-help}" in
       504b0304*|504b0506*|504b0708*) detected="ZIP archive" ;;
       1f8b*) detected="GZIP archive" ;;
       7f454c46*) detected="ELF executable" ;;
-      4d5a*) detected="MZ executable header (DOS/Windows family)" ;;
+      4d5a*)
+        if is_valid_pe "$target"; then
+          detected="Windows PE executable"
+        elif [[ "$(stat -c '%s' -- "$target")" -ge 64 ]]; then
+          detected="MZ signature (PE not verified)"
+        else
+          detected="Unknown / unrecognized signature"
+        fi
+        ;;
       377abcaf271c*) detected="7-Zip archive" ;;
       526172211a0700*|526172211a0701*) detected="RAR archive" ;;
-      424d*) detected="BMP image" ;;
+      424d*)
+        if is_valid_bmp "$target"; then
+          detected="BMP image"
+        else
+          detected="Unknown / unrecognized signature"
+        fi
+        ;;
       49492a00*) detected="TIFF image (little-endian)" ;;
       4d4d002a*) detected="TIFF image (big-endian)" ;;
       00000100*) detected="ICO image" ;;
@@ -230,7 +312,7 @@ case "${1:-help}" in
     ;;
 
   version)
-    printf '\n  INSOQ TOOLKIT  v1.2.0\n\n'
+    printf '\n  INSOQ TOOLKIT  v%s\n\n' "$INSOQ_VERSION"
     ;;
 
   about)

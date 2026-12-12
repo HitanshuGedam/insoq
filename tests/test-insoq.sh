@@ -115,15 +115,39 @@ else
     pass "Invalid argument rejection"
 fi
 
-# Test 9: BMP signature
-printf "\x42\x4d" > "$TEST_DIR/sample.bmp"
+# Test 9: Valid BMP structure
+python3 -c 'import struct,sys; data=b"BM"+struct.pack("<IHHI",58,0,0,54)+struct.pack("<IiiHHIIiiII",40,1,1,1,24,0,4,2835,2835,0,0)+bytes([0,0,255,0]); open(sys.argv[1],"wb").write(data)' "$TEST_DIR/sample.bmp"
 if "$INSOQ" analyze "$TEST_DIR/sample.bmp" 2>/dev/null | grep "BMP image" >/dev/null; then
-    pass "BMP signature detection"
+    pass "Valid BMP structure detection"
 else
-    fail "BMP signature detection"
+    fail "Valid BMP structure detection"
 fi
 
-# Test 10: TIFF little-endian signature
+# Test 10: Reject false BMP signature
+printf 'BM25 results are in\n' > "$TEST_DIR/fake-bmp.txt"
+if "$INSOQ" analyze "$TEST_DIR/fake-bmp.txt" 2>/dev/null | grep "Unknown / unrecognized signature" >/dev/null; then
+    pass "False BMP signature rejection"
+else
+    fail "False BMP signature rejection"
+fi
+
+# Test 11: Valid PE header
+python3 -c 'import struct,sys; data=bytearray(128); data[:2]=b"MZ"; struct.pack_into("<I",data,60,64); data[64:68]=b"PE\0\0"; open(sys.argv[1],"wb").write(data)' "$TEST_DIR/sample.exe"
+if "$INSOQ" analyze "$TEST_DIR/sample.exe" 2>/dev/null | grep "Windows PE executable" >/dev/null; then
+    pass "Valid PE header detection"
+else
+    fail "Valid PE header detection"
+fi
+
+# Test 12: Reject false MZ signature
+printf 'MZ was here\n' > "$TEST_DIR/fake-mz.txt"
+if "$INSOQ" analyze "$TEST_DIR/fake-mz.txt" 2>/dev/null | grep "Unknown / unrecognized signature" >/dev/null; then
+    pass "False MZ signature rejection"
+else
+    fail "False MZ signature rejection"
+fi
+
+# Test 13: TIFF little-endian signature
 printf "\x49\x49\x2a\x00" > "$TEST_DIR/sample-le.tiff"
 if "$INSOQ" analyze "$TEST_DIR/sample-le.tiff" 2>/dev/null | grep "TIFF image (little-endian)" >/dev/null; then
     pass "TIFF little-endian signature detection"
@@ -131,7 +155,7 @@ else
     fail "TIFF little-endian signature detection"
 fi
 
-# Test 11: TIFF big-endian signature
+# Test 14: TIFF big-endian signature
 printf "\x4d\x4d\x00\x2a" > "$TEST_DIR/sample-be.tiff"
 if "$INSOQ" analyze "$TEST_DIR/sample-be.tiff" 2>/dev/null | grep "TIFF image (big-endian)" >/dev/null; then
     pass "TIFF big-endian signature detection"
@@ -139,7 +163,7 @@ else
     fail "TIFF big-endian signature detection"
 fi
 
-# Test 12: ICO signature
+# Test 15: ICO signature
 printf "\x00\x00\x01\x00" > "$TEST_DIR/sample.ico"
 if "$INSOQ" analyze "$TEST_DIR/sample.ico" 2>/dev/null | grep "ICO image" >/dev/null; then
     pass "ICO signature detection"
@@ -147,7 +171,7 @@ else
     fail "ICO signature detection"
 fi
 
-# Test 13: SQLite signature
+# Test 16: SQLite signature
 printf "SQLite format 3\x00" > "$TEST_DIR/sample.db"
 if "$INSOQ" analyze "$TEST_DIR/sample.db" 2>/dev/null | grep "SQLite database" >/dev/null; then
     pass "SQLite signature detection"
@@ -155,7 +179,7 @@ else
     fail "SQLite signature detection"
 fi
 
-# Test 14: Dangling symbolic-link protection
+# Test 17: Dangling symbolic-link protection
 ln -s "$TEST_DIR/nonexistent" "$TEST_DIR/dangling.txt"
 
 if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/dangling.txt" >/dev/null 2>&1; then
@@ -164,7 +188,7 @@ else
     pass "Dangling symbolic-link protection"
 fi
 
-# Test 15: SHA-256 failure handling
+# Test 18: SHA-256 failure handling
 cat > "$TEST_FAIL_DIR/sha256sum" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -175,7 +199,7 @@ expect_analysis_failure "SHA-256 failure handling" "SHA-256 calculation failed."
 
 rm -f -- "$TEST_FAIL_DIR/sha256sum"
 
-# Test 16: File identification failure handling
+# Test 19: File identification failure handling
 cat > "$TEST_FAIL_DIR/file" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -186,7 +210,7 @@ expect_analysis_failure "File identification failure handling" "File identificat
 
 rm -f -- "$TEST_FAIL_DIR/file"
 
-# Test 17: Magic-byte inspection failure handling
+# Test 20: Magic-byte inspection failure handling
 cat > "$TEST_FAIL_DIR/xxd" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -197,7 +221,7 @@ expect_analysis_failure "Magic-byte inspection failure handling" "Magic-byte ins
 
 rm -f -- "$TEST_FAIL_DIR/xxd"
 
-# Test 18: String extraction failure handling
+# Test 21: String extraction failure handling
 cat > "$TEST_FAIL_DIR/strings" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -208,7 +232,7 @@ expect_analysis_failure "String extraction failure handling" "String extraction 
 
 rm -f -- "$TEST_FAIL_DIR/strings"
 
-# Test 19: Hex preview failure handling
+# Test 22: Hex preview failure handling
 cat > "$TEST_FAIL_DIR/xxd" <<'EOF'
 #!/usr/bin/env bash
 count_file="${BASH_SOURCE[0]}.count"
@@ -230,7 +254,7 @@ expect_analysis_failure "Hex preview failure handling" "Hex preview generation f
 
 rm -f -- "$TEST_FAIL_DIR/xxd" "$TEST_FAIL_DIR/xxd.count"
 
-# Test 20: Entropy analysis failure handling
+# Test 23: Entropy analysis failure handling
 cp -- "$INSOQ" "$TEST_FAIL_DIR/insoq"
 
 cat > "$TEST_FAIL_DIR/insoq-entropy" <<'EOF'
@@ -243,7 +267,7 @@ expect_analysis_failure "Entropy analysis failure handling" "Entropy analysis fa
 
 rm -f -- "$TEST_FAIL_DIR/insoq" "$TEST_FAIL_DIR/insoq-entropy"
 
-# Test 21: Missing dependency detection
+# Test 24: Missing dependency detection
 for tool in bash python3 file stat sha256sum xxd mktemp date sed cat ln rm; do
     ln -s "$(command -v "$tool")" "$TEST_FAIL_DIR/$tool"
 done
@@ -261,7 +285,7 @@ fi
 
 rm -f -- "$TEST_FAIL_DIR"/*
 
-# Test 22: Missing Python dependency detection
+# Test 25: Missing Python dependency detection
 for tool in bash file stat sha256sum strings xxd mktemp date sed cat ln rm; do
     ln -s "$(command -v "$tool")" "$TEST_FAIL_DIR/$tool"
 done
@@ -279,7 +303,58 @@ fi
 
 rm -f -- "$TEST_FAIL_DIR"/*
 
+# Test 26: Terminal control-character filename protection
+python3 -c 'import pathlib,sys; pathlib.Path(sys.argv[1]).write_text("Harmless test content\n")' "$TEST_DIR/"$'safe-\x1b[31mRED\x07\nforged.txt'
+
+output="$TEST_DIR/control-character-output.bin"
+
+if "$INSOQ" analyze "$TEST_DIR/"$'safe-\x1b[31mRED\x07\nforged.txt' > "$output" 2>&1 &&
+   python3 -c '
+import sys
+data = open(sys.argv[1], "rb").read()
+lines = data.splitlines()
+
+expected = b"$'\''safe-\\E[31mRED\\a\\nforged.txt'\''"
+identification = lines.index(b"  [01] FILE IDENTIFICATION")
+description = lines[identification + 1]
+
+valid = (
+    b"\x1b" not in data
+    and b"\x07" not in data
+    and expected in data
+    and b"safe-" not in description
+)
+sys.exit(0 if valid else 1)
+' "$output"; then
+    pass "Terminal control-character filename protection"
+else
+    fail "Terminal control-character filename protection"
+fi
+
+rm -f -- "$TEST_FAIL_DIR"/*
+
 printf '\n  ─────────────────────────────────────\n'
+# Test 27: Failed saved report cleanup
+cat > "$TEST_FAIL_DIR/strings" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$TEST_FAIL_DIR/strings"
+
+report="$TEST_DIR/failed-report.txt"
+output="$TEST_DIR/failed-save-output.txt"
+
+if PATH="$TEST_FAIL_DIR:$PATH" "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$report" > "$output" 2>&1; then
+    fail "Failed saved report cleanup"
+elif [[ ! -e "$report" && ! -L "$report" ]] &&
+     ! compgen -G "$TEST_DIR/.insoq-report.*" > /dev/null; then
+    pass "Failed saved report cleanup"
+else
+    fail "Failed saved report cleanup"
+fi
+
+rm -f -- "$TEST_FAIL_DIR/strings"
+
 printf '  Passed: %s\n' "$PASS"
 printf '  Failed: %s\n' "$FAIL"
 printf '  ─────────────────────────────────────\n\n'
