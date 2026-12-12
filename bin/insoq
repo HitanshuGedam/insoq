@@ -8,7 +8,7 @@ INSOQ_BIN_DIR="${INSOQ_SOURCE%/*}"
 INSOQ_BIN_DIR="$(cd -- "$INSOQ_BIN_DIR" && pwd)"
 unset INSOQ_SOURCE
 
-INSOQ_VERSION="1.2.0"
+INSOQ_VERSION="1.2.1"
 
 
 is_valid_pe() {
@@ -176,6 +176,7 @@ case "${1:-help}" in
 
     analysis_time="$(date '+%Y-%m-%d %H:%M:%S %Z')"
     file_name="${target##*/}"
+    safe_file_name="${file_name//[^[:print:]]/?}"
     if ! file_size="$(stat -c '%s bytes' -- "$target")"; then
       printf "\n  Error: Could not determine file size.\n\n" >&2
       exit 1
@@ -190,7 +191,7 @@ case "${1:-help}" in
     printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
     printf '  Tool:       INSOQ v%s\n' "$INSOQ_VERSION"
     printf '  Analyzed:   %s\n' "$analysis_time"
-    printf '  File:       %q\n' "$file_name"
+    printf '  File:       %s\n' "$safe_file_name"
     printf '  Size:       %s\n' "$file_size"
     printf '  SHA-256:    %s\n' "$file_hash"
     printf '  ─────────────────────────────────────\n'

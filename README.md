@@ -29,6 +29,8 @@ INSOQ brings essential file-analysis operations together in a simple terminal in
 INSOQ is primarily developed and tested on Linux and WSL2 running Ubuntu.
 The current implementation relies on GNU coreutils, including the GNU-specific `ln -T` option.
 
+Filenames are sanitized when displayed in the terminal to prevent control characters from affecting terminal output. Non-ASCII characters are preserved in UTF-8 locales; in non-UTF-8 locales, they may be displayed as `?`.
+
 Required tools:
 
 | Dependency | Purpose |

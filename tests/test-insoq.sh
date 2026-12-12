@@ -303,34 +303,46 @@ fi
 
 rm -f -- "$TEST_FAIL_DIR"/*
 
-# Test 26: Terminal control-character filename protection
-python3 -c 'import pathlib,sys; pathlib.Path(sys.argv[1]).write_text("Harmless test content\n")' "$TEST_DIR/"$'safe-\x1b[31mRED\x07\nforged.txt'
+# Test 26: Terminal-safe filename display
+python3 -c 'import pathlib,sys; pathlib.Path(sys.argv[1]).write_text("Harmless test content\n")' "$TEST_DIR/"$'my report é-\x1b[31mRED\x07\nforged.txt'
 
-output="$TEST_DIR/control-character-output.bin"
+output="$TEST_DIR/filename-utf8-output.bin"
 
-if "$INSOQ" analyze "$TEST_DIR/"$'safe-\x1b[31mRED\x07\nforged.txt' > "$output" 2>&1 &&
+if LC_ALL=C.utf8 "$INSOQ" analyze "$TEST_DIR/"$'my report é-\x1b[31mRED\x07\nforged.txt' > "$output" 2>&1 &&
    python3 -c '
 import sys
 data = open(sys.argv[1], "rb").read()
-lines = data.splitlines()
-
-expected = b"$'\''safe-\\E[31mRED\\a\\nforged.txt'\''"
-identification = lines.index(b"  [01] FILE IDENTIFICATION")
-description = lines[identification + 1]
-
+expected = "my report é-?[31mRED??forged.txt".encode()
 valid = (
-    b"\x1b" not in data
+    expected in data
+    and b"\x1b" not in data
     and b"\x07" not in data
-    and expected in data
-    and b"safe-" not in description
 )
 sys.exit(0 if valid else 1)
 ' "$output"; then
-    pass "Terminal control-character filename protection"
+    pass "UTF-8 filename sanitization"
 else
-    fail "Terminal control-character filename protection"
+    fail "UTF-8 filename sanitization"
 fi
 
+output="$TEST_DIR/filename-c-output.bin"
+
+if LC_ALL=C "$INSOQ" analyze "$TEST_DIR/"$'my report é-\x1b[31mRED\x07\nforged.txt' > "$output" 2>&1 &&
+   python3 -c '
+import sys
+data = open(sys.argv[1], "rb").read()
+expected = b"my report ??-?[31mRED??forged.txt"
+valid = (
+    expected in data
+    and b"\x1b" not in data
+    and b"\x07" not in data
+)
+sys.exit(0 if valid else 1)
+' "$output"; then
+    pass "C locale filename sanitization"
+else
+    fail "C locale filename sanitization"
+fi
 rm -f -- "$TEST_FAIL_DIR"/*
 
 printf '\n  ─────────────────────────────────────\n'
