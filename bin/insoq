@@ -323,7 +323,7 @@ case "${1:-help}" in
     ;;
 
   *)
-    printf '\n  Unknown command: %s\n' "$1"
+    printf '\n  Unknown command: %s\n' "${1//[^[:print:]]/?}"
     printf '  Run: insoq help\n\n'
     exit 1
     ;;

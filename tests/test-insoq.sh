@@ -389,6 +389,28 @@ else
     fail "Terminal-safe saved report path"
 fi
 
+# Test 29: Terminal-safe unknown command
+hostile_command=$'bad\x1b[31mcmd\x07\nforged'
+output="$TEST_DIR/unknown-command-output.bin"
+
+if LC_ALL=C.utf8 "$INSOQ" "$hostile_command" > "$output" 2>&1; then
+    fail "Terminal-safe unknown command"
+elif python3 -c '
+import sys
+data = open(sys.argv[1], "rb").read()
+expected = b"Unknown command: " + sys.argv[2].encode()
+valid = (
+    expected in data
+    and b"\x1b" not in data
+    and b"\x07" not in data
+)
+sys.exit(0 if valid else 1)
+' "$output" "bad?[31mcmd??forged"; then
+    pass "Terminal-safe unknown command"
+else
+    fail "Terminal-safe unknown command"
+fi
+
 printf '  Passed: %s\n' "$PASS"
 printf '  Failed: %s\n' "$FAIL"
 printf '  ─────────────────────────────────────\n\n'
