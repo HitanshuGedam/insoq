@@ -1,0 +1,38 @@
+name: INSOQ CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Tests and static analysis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+
+      - name: Check Bash syntax
+        run: |
+          bash -n bin/insoq
+          bash -n bin/insoq-help
+          bash -n tests/test-insoq.sh
+
+      - name: Run regression tests
+        run: ./tests/test-insoq.sh
+
+      - name: Run ShellCheck
+        run: shellcheck bin/insoq bin/insoq-help tests/test-insoq.sh

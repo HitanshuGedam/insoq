@@ -6,32 +6,32 @@ DIM='\033[38;2;82;122;82m'
 RESET='\033[0m'
 
 printf '\n'
-printf "${GREEN}  INSOQ${RESET} ${AMBER}:: COMMAND REFERENCE${RESET}\n"
-printf "${DIM}  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}\n\n"
+printf '%b\n' "${GREEN}  INSOQ${RESET} ${AMBER}:: COMMAND REFERENCE${RESET}"
+printf '%b\n\n' "${DIM}  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
 
-printf "${AMBER}  CORE COMMANDS${RESET}\n"
+printf '%b\n' "${AMBER}  CORE COMMANDS${RESET}"
 printf "  insoq help       Display this command reference\n"
 printf "  insoq aliases    Display suggested shell shortcuts\n"
 printf "  insoq version    Display version information\n"
 printf "  insoq about      Display project information\n\n"
 
-printf "${AMBER}  FILE ANALYSIS${RESET}\n"
+printf '%b\n' "${AMBER}  FILE ANALYSIS${RESET}"
 printf "  insoq analyze FILE\n"
 printf "    Identify file type and inspect its magic-byte signature\n"
 printf "    Extract readable strings and display a hex preview\n"
 printf "    Calculate SHA-256 and analyze byte entropy\n\n"
 
-printf "${AMBER}  ENTROPY UTILITY${RESET}\\n"
-printf "  insoq-entropy FILE    Calculate Shannon entropy independently\\n\\n"
+printf '%b\n' "${AMBER}  ENTROPY UTILITY${RESET}"
+printf '  insoq-entropy FILE    Calculate Shannon entropy independently\n\n'
 
-printf "${AMBER}  REPORT GENERATION${RESET}\n"
+printf '%b\n' "${AMBER}  REPORT GENERATION${RESET}"
 printf "  insoq analyze FILE --save [REPORT_PATH]\n"
 printf "    REPORT_PATH is optional; default: ./FILENAME.analysis.txt\n"
 printf "    Existing reports are never overwritten\n\n"
 
-printf "${DIM}  NOTE${RESET}\n"
+printf '%b\n' "${DIM}  NOTE${RESET}"
 printf "  The aliases command lists suggested shell shortcuts.\n"
 printf "  It does not install or configure them.\n\n"
 
-printf "${DIM}  ─────────────────────────────────────${RESET}\n"
-printf "${GREEN}  ∴ COMPUTE${RESET}\n\n"
+printf '%b\n' "${DIM}  ─────────────────────────────────────${RESET}"
+printf '%b\n\n' "${GREEN}  ∴ COMPUTE${RESET}"
