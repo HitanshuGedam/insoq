@@ -4,6 +4,12 @@ All notable changes to INSOQ will be documented here.
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-12
+
+### Fixed
+- Sanitized report paths in the terminal success message to prevent control-character injection.
+- Added regression coverage for escape sequences and newlines in saved report paths.
+
 ### Planned
 - Structured analysis summaries.
 - Further input validation and error handling.

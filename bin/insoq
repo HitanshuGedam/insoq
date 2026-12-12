@@ -8,7 +8,7 @@ INSOQ_BIN_DIR="${INSOQ_SOURCE%/*}"
 INSOQ_BIN_DIR="$(cd -- "$INSOQ_BIN_DIR" && pwd)"
 unset INSOQ_SOURCE
 
-INSOQ_VERSION="1.2.1"
+INSOQ_VERSION="1.2.2"
 
 
 is_valid_pe() {
@@ -306,9 +306,8 @@ case "${1:-help}" in
       fi
 
       rm -f -- "$temp_report"
-      printf "  Report saved: %s
-
-" "$report_path"
+      safe_report_path="${report_path//[^[:print:]]/?}"
+      printf '  Report saved: %s\n\n' "$safe_report_path"
     fi
     ;;
 

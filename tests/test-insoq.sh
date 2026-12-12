@@ -367,6 +367,28 @@ fi
 
 rm -f -- "$TEST_FAIL_DIR/strings"
 
+# Test 28: Terminal-safe saved report path
+hostile_report="$TEST_DIR/"$'saved report \x1b[31mRED\x07\nforged.analysis.txt'
+output="$TEST_DIR/saved-report-output.bin"
+
+if LC_ALL=C.utf8 "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$hostile_report" > "$output" 2>&1 &&
+   [[ -s "$hostile_report" ]] &&
+   python3 -c '
+import sys
+data = open(sys.argv[1], "rb").read()
+expected = b"Report saved: " + sys.argv[2].encode()
+valid = (
+    expected in data
+    and b"\x1b" not in data
+    and b"\x07" not in data
+)
+sys.exit(0 if valid else 1)
+' "$output" "$TEST_DIR/saved report ?[31mRED??forged.analysis.txt"; then
+    pass "Terminal-safe saved report path"
+else
+    fail "Terminal-safe saved report path"
+fi
+
 printf '  Passed: %s\n' "$PASS"
 printf '  Failed: %s\n' "$FAIL"
 printf '  ─────────────────────────────────────\n\n'
