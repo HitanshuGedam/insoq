@@ -7,7 +7,8 @@ INSOQ="$ROOT_DIR/bin/insoq"
 INSOQ_ENTROPY="$ROOT_DIR/bin/insoq-entropy"
 
 TEST_DIR="$(mktemp -d)"
-trap 'rm -rf -- "$TEST_DIR"' EXIT
+TEST_FAIL_DIR="$(mktemp -d)"
+trap 'rm -rf -- "$TEST_DIR" "$TEST_FAIL_DIR"' EXIT
 
 PASS=0
 FAIL=0
@@ -20,6 +21,22 @@ pass() {
 fail() {
     printf '  [FAIL] %s\n' "$1"
     ((FAIL += 1))
+}
+
+expect_analysis_failure() {
+    local name="$1"
+    local expected_error="$2"
+    local insoq_bin="${3:-$INSOQ}"
+    local output="$TEST_DIR/failure-output.txt"
+
+    if PATH="$TEST_FAIL_DIR:$PATH" "$insoq_bin" analyze "$TEST_DIR/sample.txt" > "$output" 2>&1; then
+        fail "$name"
+    elif grep -Fq "$expected_error" "$output" &&
+         ! grep -q 'ANALYSIS COMPLETE' "$output"; then
+        pass "$name"
+    else
+        fail "$name"
+    fi
 }
 
 printf '\n  INSOQ :: TEST SUITE\n'
@@ -146,6 +163,121 @@ if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/dangling.txt" >/dev
 else
     pass "Dangling symbolic-link protection"
 fi
+
+# Test 15: SHA-256 failure handling
+cat > "$TEST_FAIL_DIR/sha256sum" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$TEST_FAIL_DIR/sha256sum"
+
+expect_analysis_failure "SHA-256 failure handling" "SHA-256 calculation failed."
+
+rm -f -- "$TEST_FAIL_DIR/sha256sum"
+
+# Test 16: File identification failure handling
+cat > "$TEST_FAIL_DIR/file" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$TEST_FAIL_DIR/file"
+
+expect_analysis_failure "File identification failure handling" "File identification failed."
+
+rm -f -- "$TEST_FAIL_DIR/file"
+
+# Test 17: Magic-byte inspection failure handling
+cat > "$TEST_FAIL_DIR/xxd" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$TEST_FAIL_DIR/xxd"
+
+expect_analysis_failure "Magic-byte inspection failure handling" "Magic-byte inspection failed."
+
+rm -f -- "$TEST_FAIL_DIR/xxd"
+
+# Test 18: String extraction failure handling
+cat > "$TEST_FAIL_DIR/strings" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$TEST_FAIL_DIR/strings"
+
+expect_analysis_failure "String extraction failure handling" "String extraction failed."
+
+rm -f -- "$TEST_FAIL_DIR/strings"
+
+# Test 19: Hex preview failure handling
+cat > "$TEST_FAIL_DIR/xxd" <<'EOF'
+#!/usr/bin/env bash
+count_file="${BASH_SOURCE[0]}.count"
+count=0
+[[ -f "$count_file" ]] && read -r count < "$count_file"
+count=$((count + 1))
+printf '%s\n' "$count" > "$count_file"
+
+if [[ "$count" -eq 1 ]]; then
+    printf '7f454c46\n'
+    exit 0
+fi
+
+exit 1
+EOF
+chmod +x "$TEST_FAIL_DIR/xxd"
+
+expect_analysis_failure "Hex preview failure handling" "Hex preview generation failed."
+
+rm -f -- "$TEST_FAIL_DIR/xxd" "$TEST_FAIL_DIR/xxd.count"
+
+# Test 20: Entropy analysis failure handling
+cp -- "$INSOQ" "$TEST_FAIL_DIR/insoq"
+
+cat > "$TEST_FAIL_DIR/insoq-entropy" <<'EOF'
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$TEST_FAIL_DIR/insoq-entropy"
+
+expect_analysis_failure "Entropy analysis failure handling" "Entropy analysis failed." "$TEST_FAIL_DIR/insoq"
+
+rm -f -- "$TEST_FAIL_DIR/insoq" "$TEST_FAIL_DIR/insoq-entropy"
+
+# Test 21: Missing dependency detection
+for tool in bash python3 file stat sha256sum xxd mktemp date sed cat ln rm; do
+    ln -s "$(command -v "$tool")" "$TEST_FAIL_DIR/$tool"
+done
+
+output="$TEST_DIR/missing-dependency-output.txt"
+
+if PATH="$TEST_FAIL_DIR:$ROOT_DIR/bin" insoq analyze "$TEST_DIR/sample.txt" > "$output" 2>&1; then
+    fail "Missing dependency detection"
+elif grep -Fq "Missing dependency: strings" "$output" &&
+     ! grep -q 'ANALYSIS COMPLETE' "$output"; then
+    pass "Missing dependency detection"
+else
+    fail "Missing dependency detection"
+fi
+
+rm -f -- "$TEST_FAIL_DIR"/*
+
+# Test 22: Missing Python dependency detection
+for tool in bash file stat sha256sum strings xxd mktemp date sed cat ln rm; do
+    ln -s "$(command -v "$tool")" "$TEST_FAIL_DIR/$tool"
+done
+
+output="$TEST_DIR/missing-python-output.txt"
+
+if PATH="$TEST_FAIL_DIR:$ROOT_DIR/bin" insoq analyze "$TEST_DIR/sample.txt" > "$output" 2>&1; then
+    fail "Missing Python dependency detection"
+elif grep -Fq "Missing dependency: python3" "$output" &&
+     ! grep -q 'ANALYSIS COMPLETE' "$output"; then
+    pass "Missing Python dependency detection"
+else
+    fail "Missing Python dependency detection"
+fi
+
+rm -f -- "$TEST_FAIL_DIR"/*
 
 printf '\n  ─────────────────────────────────────\n'
 printf '  Passed: %s\n' "$PASS"

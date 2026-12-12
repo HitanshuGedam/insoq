@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
-INSOQ_BIN_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+INSOQ_SOURCE="${BASH_SOURCE[0]}"
+if [[ "$INSOQ_SOURCE" != */* ]]; then
+  INSOQ_SOURCE="$(command -v -- "$INSOQ_SOURCE")"
+fi
+INSOQ_BIN_DIR="${INSOQ_SOURCE%/*}"
+[[ "$INSOQ_BIN_DIR" == "$INSOQ_SOURCE" ]] && INSOQ_BIN_DIR="."
+INSOQ_BIN_DIR="$(cd -- "$INSOQ_BIN_DIR" && pwd)"
+unset INSOQ_SOURCE
 
 
 case "${1:-help}" in
@@ -9,7 +16,8 @@ case "${1:-help}" in
     ;;
 
   aliases)
-    printf '\n  INSOQ :: ALIASES\n\n'
+    printf '\n  INSOQ :: SUGGESTED SHELL SHORTCUTS\n\n'
+    printf '  These are suggestions; INSOQ does not install them.\n\n'
     printf '  ..       Move up one directory\n'
     printf '  ...      Move up two directories\n'
     printf '  c        Clear terminal\n'
@@ -43,7 +51,7 @@ case "${1:-help}" in
       fi
 
       if [[ -z "$report_path" ]]; then
-        filename="$(basename -- "$target")"
+        filename="${target##*/}"
         report_path="./${filename}.analysis.txt"
       fi
     elif [[ $# -gt 2 ]]; then
@@ -59,7 +67,12 @@ case "${1:-help}" in
       exit 1
     fi
 
-    for tool in file stat sha256sum strings xxd mktemp; do
+    if [[ ! -r "$target" ]]; then
+      printf "\n  Error: File is not readable.\n\n" >&2
+      exit 1
+    fi
+
+    for tool in python3 file stat sha256sum strings xxd mktemp date sed cat ln rm; do
       if ! command -v "$tool" >/dev/null 2>&1; then
         printf '\n  Missing dependency: %s\n\n' "$tool"
         exit 1
@@ -72,7 +85,9 @@ case "${1:-help}" in
         exit 1
       fi
 
-      report_dir="$(dirname -- "$report_path")"
+      report_dir="${report_path%/*}"
+      [[ "$report_dir" == "$report_path" ]] && report_dir="."
+      [[ -z "$report_dir" ]] && report_dir="/"
 
       if [[ ! -d "$report_dir" || ! -w "$report_dir" ]]; then
         printf '\n  Error: Report directory does not exist or is not writable.\n\n'
@@ -87,14 +102,21 @@ case "${1:-help}" in
     fi
 
     if [[ "$save_report" == true ]]; then
+      trap 'rm -f -- "$temp_report"' EXIT
       exec 3>&1
       exec > "$temp_report"
     fi
 
     analysis_time="$(date '+%Y-%m-%d %H:%M:%S %Z')"
-    file_name="$(basename -- "$target")"
-    file_size="$(stat -c '%s bytes' -- "$target")"
-    file_hash="$(sha256sum -- "$target")"
+    file_name="${target##*/}"
+    if ! file_size="$(stat -c '%s bytes' -- "$target")"; then
+      printf "\n  Error: Could not determine file size.\n\n" >&2
+      exit 1
+    fi
+    if ! file_hash="$(sha256sum -- "$target")"; then
+      printf "\n  Error: SHA-256 calculation failed.\n\n" >&2
+      exit 1
+    fi
     file_hash="${file_hash%% *}"
 
     printf '\n  INSOQ :: ANALYSIS REPORT\n'
@@ -110,11 +132,19 @@ case "${1:-help}" in
     printf '  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n'
 
     printf '\n  [01] FILE IDENTIFICATION\n'
-    file -- "$target"
+    if ! file -- "$target"; then
+      printf "\n  Error: File identification failed.\n\n" >&2
+      exit 1
+    fi
 
     printf '\n  [02] MAGIC-BYTE SIGNATURE\n'
 
-    magic_bytes="$(xxd -p -l 16 "$target" | tr -d '\n' | tr '[:upper:]' '[:lower:]')"
+    if ! magic_bytes="$(xxd -p -l 16 "$target")"; then
+      printf '\n  Error: Magic-byte inspection failed.\n\n' >&2
+      exit 1
+    fi
+    magic_bytes="${magic_bytes//$'\n'/}"
+    magic_bytes="${magic_bytes,,}"
 
     case "$magic_bytes" in
       89504e470d0a1a0a*) detected="PNG image" ;;
@@ -138,20 +168,23 @@ case "${1:-help}" in
     printf '  Bytes:  %s\n' "${magic_bytes:-<empty>}"
     printf '  Format: %s\n' "$detected"
 
-    printf '\n  [03] FILE SIZE\n'
-    stat -c '%s bytes' -- "$target"
+    printf '\n  [03] READABLE STRINGS (first 20)\n'
+    if ! (set -o pipefail; strings -n 6 -- "$target" | sed -n '1,20p'); then
+      printf '\n  Error: String extraction failed.\n\n' >&2
+      exit 1
+    fi
 
-    printf '\n  [04] SHA-256\n'
-    sha256sum -- "$target"
+    printf '\n  [04] HEX PREVIEW (first 128 bytes)\n'
+    if ! xxd -g 1 -l 128 "$target"; then
+      printf '\n  Error: Hex preview generation failed.\n\n' >&2
+      exit 1
+    fi
 
-    printf '\n  [05] READABLE STRINGS (first 20)\n'
-    strings -n 6 -- "$target" | head -n 20
-
-    printf '\n  [06] HEX PREVIEW (first 128 bytes)\n'
-    xxd -g 1 -l 128 "$target"
-
-    printf '\n  [07] ENTROPY ANALYSIS\n'
-      "$INSOQ_BIN_DIR/insoq-entropy" "$target"
+    printf '\n  [05] ENTROPY ANALYSIS\n'
+    if ! "$INSOQ_BIN_DIR/insoq-entropy" "$target"; then
+      printf '\n  Error: Entropy analysis failed.\n\n' >&2
+      exit 1
+    fi
 
     printf '\n  ─────────────────────────────────────\n'
     printf '  NOTE: These results are indicators, not a malware verdict.\n'
