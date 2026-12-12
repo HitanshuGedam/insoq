@@ -8,6 +8,13 @@ All notable changes to INSOQ will be documented here.
 - Structured analysis summaries.
 - Further input validation and error handling.
 
+## [1.2.3] - 2026-12-12
+
+### Fixed
+- Corrected the placement of planned changes under the Unreleased section.
+- Sanitized unknown command output to prevent terminal control-character injection.
+- Added regression coverage for hostile unknown command input.
+
 ## [1.2.2] - 2026-12-12
 
 ### Fixed
