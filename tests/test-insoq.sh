@@ -163,15 +163,112 @@ else
     fail "TIFF big-endian signature detection"
 fi
 
-# Test 15: ICO signature
-printf "\x00\x00\x01\x00" > "$TEST_DIR/sample.ico"
-if "$INSOQ" analyze "$TEST_DIR/sample.ico" 2>/dev/null | grep "ICO image" >/dev/null; then
-    pass "ICO signature detection"
-else
-    fail "ICO signature detection"
-fi
+# Tests 15-23: GZIP structural and integrity validation
+python3 - "$TEST_DIR" <<'PYFIXTURES'
+import gzip
+import sys
+from pathlib import Path
 
-# Test 16: SQLite signature
+directory = Path(sys.argv[1])
+valid = gzip.compress(b"INSOQ GZIP regression test")
+
+(directory / "valid.gz").write_bytes(valid)
+(directory / "valid-concatenated.gz").write_bytes(
+    gzip.compress(b"first member") + gzip.compress(b"second member")
+)
+
+bad_crc = bytearray(valid)
+bad_crc[-8] ^= 0x01
+(directory / "bad-crc.gz").write_bytes(bad_crc)
+
+bad_method = bytearray(valid)
+bad_method[2] = 0
+(directory / "bad-method.gz").write_bytes(bad_method)
+
+reserved_flags = bytearray(valid)
+reserved_flags[3] |= 0x20
+(directory / "reserved-flags.gz").write_bytes(reserved_flags)
+
+first_member = gzip.compress(b"first member")
+second_member = bytearray(gzip.compress(b"second member"))
+second_member[3] |= 0x20
+(directory / "invalid-second-member.gz").write_bytes(
+    first_member + second_member
+)
+
+(directory / "short-header.gz").write_bytes(valid[:8])
+(directory / "short-trailer.gz").write_bytes(valid[:-4])
+(directory / "highly-compressible.gz").write_bytes(
+    gzip.compress(b"A" * (32 * 1024 * 1024))
+)
+PYFIXTURES
+
+expect_format() {
+    local name="$1"
+    local fixture="$2"
+    local expected="$3"
+
+    if "$INSOQ" analyze "$fixture" 2>/dev/null | grep -F "$expected" >/dev/null; then
+        pass "$name"
+    else
+        fail "$name"
+    fi
+}
+
+expect_format "Valid GZIP integrity detection" "$TEST_DIR/valid.gz" "GZIP archive"
+expect_format "Valid concatenated GZIP members detection" "$TEST_DIR/valid-concatenated.gz" "GZIP archive"
+expect_format "Highly compressible GZIP integrity detection" "$TEST_DIR/highly-compressible.gz" "GZIP archive"
+expect_format "Corrupted GZIP CRC rejection" "$TEST_DIR/bad-crc.gz" "Unknown / unrecognized signature"
+expect_format "Invalid GZIP method rejection" "$TEST_DIR/bad-method.gz" "Unknown / unrecognized signature"
+expect_format "Reserved GZIP flags rejection" "$TEST_DIR/reserved-flags.gz" "Unknown / unrecognized signature"
+expect_format "Reserved GZIP flags in later member rejection" "$TEST_DIR/invalid-second-member.gz" "Unknown / unrecognized signature"
+expect_format "Truncated GZIP header rejection" "$TEST_DIR/short-header.gz" "Unknown / unrecognized signature"
+expect_format "Truncated GZIP trailer rejection" "$TEST_DIR/short-trailer.gz" "Unknown / unrecognized signature"
+
+# Tests 24-31: ICO directory and resource validation
+python3 - "$TEST_DIR" <<'PYFIXTURES'
+import struct
+import sys
+from pathlib import Path
+
+directory = Path(sys.argv[1])
+
+def make_ico(reserved=0, image_type=1, count=1,
+             entry_reserved=0, image_size=4, image_offset=22,
+             payload=b"DATA"):
+    header = struct.pack("<HHH", reserved, image_type, count)
+    entry = struct.pack(
+        "<BBBBHHII",
+        16, 16, 0, entry_reserved,
+        1, 32, image_size, image_offset
+    )
+    return header + entry + payload
+
+fixtures = {
+    "valid.ico": make_ico(),
+    "bad-reserved.ico": make_ico(reserved=1),
+    "bad-type.ico": make_ico(image_type=2),
+    "zero-count.ico": make_ico(count=0),
+    "bad-entry-reserved.ico": make_ico(entry_reserved=1),
+    "zero-image-size.ico": make_ico(image_size=0),
+    "out-of-bounds.ico": make_ico(image_offset=100),
+    "truncated-directory.ico": struct.pack("<HHH", 0, 1, 1) + b"\x10\x10",
+}
+
+for name, content in fixtures.items():
+    (directory / name).write_bytes(content)
+PYFIXTURES
+
+expect_format "Valid ICO directory detection" "$TEST_DIR/valid.ico" "ICO image"
+expect_format "Invalid ICO reserved field rejection" "$TEST_DIR/bad-reserved.ico" "Unknown / unrecognized signature"
+expect_format "Invalid ICO type rejection" "$TEST_DIR/bad-type.ico" "Unknown / unrecognized signature"
+expect_format "Zero ICO image count rejection" "$TEST_DIR/zero-count.ico" "Unknown / unrecognized signature"
+expect_format "Invalid ICO entry reserved byte rejection" "$TEST_DIR/bad-entry-reserved.ico" "Unknown / unrecognized signature"
+expect_format "Zero ICO image size rejection" "$TEST_DIR/zero-image-size.ico" "Unknown / unrecognized signature"
+expect_format "Out-of-bounds ICO resource rejection" "$TEST_DIR/out-of-bounds.ico" "Unknown / unrecognized signature"
+expect_format "Truncated ICO directory rejection" "$TEST_DIR/truncated-directory.ico" "Unknown / unrecognized signature"
+
+# Test 32: SQLite signature
 printf "SQLite format 3\x00" > "$TEST_DIR/sample.db"
 if "$INSOQ" analyze "$TEST_DIR/sample.db" 2>/dev/null | grep "SQLite database" >/dev/null; then
     pass "SQLite signature detection"
@@ -179,7 +276,7 @@ else
     fail "SQLite signature detection"
 fi
 
-# Test 17: Dangling symbolic-link protection
+# Test 33: Dangling symbolic-link protection
 ln -s "$TEST_DIR/nonexistent" "$TEST_DIR/dangling.txt"
 
 if "$INSOQ" analyze "$TEST_DIR/sample.txt" --save "$TEST_DIR/dangling.txt" >/dev/null 2>&1; then
@@ -188,7 +285,7 @@ else
     pass "Dangling symbolic-link protection"
 fi
 
-# Test 18: SHA-256 failure handling
+# Test 34: SHA-256 failure handling
 cat > "$TEST_FAIL_DIR/sha256sum" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -199,7 +296,7 @@ expect_analysis_failure "SHA-256 failure handling" "SHA-256 calculation failed."
 
 rm -f -- "$TEST_FAIL_DIR/sha256sum"
 
-# Test 19: File identification failure handling
+# Test 35: File identification failure handling
 cat > "$TEST_FAIL_DIR/file" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -210,7 +307,7 @@ expect_analysis_failure "File identification failure handling" "File identificat
 
 rm -f -- "$TEST_FAIL_DIR/file"
 
-# Test 20: Magic-byte inspection failure handling
+# Test 36: Magic-byte inspection failure handling
 cat > "$TEST_FAIL_DIR/xxd" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -221,7 +318,7 @@ expect_analysis_failure "Magic-byte inspection failure handling" "Magic-byte ins
 
 rm -f -- "$TEST_FAIL_DIR/xxd"
 
-# Test 21: String extraction failure handling
+# Test 37: String extraction failure handling
 cat > "$TEST_FAIL_DIR/strings" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -232,7 +329,7 @@ expect_analysis_failure "String extraction failure handling" "String extraction 
 
 rm -f -- "$TEST_FAIL_DIR/strings"
 
-# Test 22: Hex preview failure handling
+# Test 38: Hex preview failure handling
 cat > "$TEST_FAIL_DIR/xxd" <<'EOF'
 #!/usr/bin/env bash
 count_file="${BASH_SOURCE[0]}.count"
@@ -254,7 +351,7 @@ expect_analysis_failure "Hex preview failure handling" "Hex preview generation f
 
 rm -f -- "$TEST_FAIL_DIR/xxd" "$TEST_FAIL_DIR/xxd.count"
 
-# Test 23: Entropy analysis failure handling
+# Test 39: Entropy analysis failure handling
 cp -- "$INSOQ" "$TEST_FAIL_DIR/insoq"
 
 cat > "$TEST_FAIL_DIR/insoq-entropy" <<'EOF'
@@ -267,7 +364,7 @@ expect_analysis_failure "Entropy analysis failure handling" "Entropy analysis fa
 
 rm -f -- "$TEST_FAIL_DIR/insoq" "$TEST_FAIL_DIR/insoq-entropy"
 
-# Test 24: Missing dependency detection
+# Test 40: Missing dependency detection
 for tool in bash python3 file stat sha256sum xxd mktemp date sed cat ln rm; do
     ln -s "$(command -v "$tool")" "$TEST_FAIL_DIR/$tool"
 done
@@ -285,7 +382,7 @@ fi
 
 rm -f -- "$TEST_FAIL_DIR"/*
 
-# Test 25: Missing Python dependency detection
+# Test 41: Missing Python dependency detection
 for tool in bash file stat sha256sum strings xxd mktemp date sed cat ln rm; do
     ln -s "$(command -v "$tool")" "$TEST_FAIL_DIR/$tool"
 done
@@ -303,7 +400,7 @@ fi
 
 rm -f -- "$TEST_FAIL_DIR"/*
 
-# Test 26: Terminal-safe filename display
+# Test 42: Terminal-safe filename display
 python3 -c 'import pathlib,sys; pathlib.Path(sys.argv[1]).write_text("Harmless test content\n")' "$TEST_DIR/"$'my report é-\x1b[31mRED\x07\nforged.txt'
 
 output="$TEST_DIR/filename-utf8-output.bin"
@@ -346,7 +443,7 @@ fi
 rm -f -- "$TEST_FAIL_DIR"/*
 
 printf '\n  ─────────────────────────────────────\n'
-# Test 27: Failed saved report cleanup
+# Test 43: Failed saved report cleanup
 cat > "$TEST_FAIL_DIR/strings" <<'EOF'
 #!/usr/bin/env bash
 exit 1
@@ -367,7 +464,7 @@ fi
 
 rm -f -- "$TEST_FAIL_DIR/strings"
 
-# Test 28: Terminal-safe saved report path
+# Test 44: Terminal-safe saved report path
 hostile_report="$TEST_DIR/"$'saved report \x1b[31mRED\x07\nforged.analysis.txt'
 output="$TEST_DIR/saved-report-output.bin"
 
@@ -389,7 +486,7 @@ else
     fail "Terminal-safe saved report path"
 fi
 
-# Test 29: Terminal-safe unknown command
+# Test 45: Terminal-safe unknown command
 hostile_command=$'bad\x1b[31mcmd\x07\nforged'
 output="$TEST_DIR/unknown-command-output.bin"
 

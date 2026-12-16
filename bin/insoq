@@ -76,6 +76,112 @@ sys.exit(0)
 }
 
 
+is_valid_gzip() {
+  python3 -c '
+import sys
+import zlib
+
+CHUNK_SIZE = 1024 * 1024
+
+try:
+    with open(sys.argv[1], "rb") as f:
+        pending = b""
+
+        while True:
+            while len(pending) < 10:
+                chunk = f.read(CHUNK_SIZE)
+                if not chunk:
+                    break
+                pending += chunk
+
+            if not pending:
+                break
+
+            if (
+                len(pending) < 10
+                or pending[:3] != b"\x1f\x8b\x08"
+                or pending[3] & 0xe0
+            ):
+                sys.exit(1)
+
+            decoder = zlib.decompressobj(wbits=31)
+            data = pending
+            pending = b""
+
+            while not decoder.eof:
+                if not data:
+                    data = f.read(CHUNK_SIZE)
+                    if not data:
+                        sys.exit(1)
+
+                decoder.decompress(data, CHUNK_SIZE)
+
+                if decoder.eof:
+                    pending = decoder.unused_data
+                else:
+                    data = decoder.unconsumed_tail
+
+except (OSError, EOFError, zlib.error):
+    sys.exit(1)
+
+sys.exit(0)
+' "$1"
+}
+
+
+is_valid_ico() {
+  python3 -c '
+import os
+import struct
+import sys
+
+try:
+    size = os.path.getsize(sys.argv[1])
+
+    with open(sys.argv[1], "rb") as f:
+        header = f.read(6)
+
+        if len(header) != 6:
+            sys.exit(1)
+
+        reserved, image_type, count = struct.unpack("<HHH", header)
+
+        if reserved != 0 or image_type != 1 or count == 0:
+            sys.exit(1)
+
+        directory_size = count * 16
+        directory_end = 6 + directory_size
+
+        if directory_end > size:
+            sys.exit(1)
+
+        directory = f.read(directory_size)
+
+        if len(directory) != directory_size:
+            sys.exit(1)
+
+        for index in range(count):
+            entry = directory[index * 16:(index + 1) * 16]
+
+            if entry[3] != 0:
+                sys.exit(1)
+
+            image_size, image_offset = struct.unpack_from("<II", entry, 8)
+
+            if image_size == 0 or image_offset < directory_end:
+                sys.exit(1)
+
+            if image_offset > size or image_size > size - image_offset:
+                sys.exit(1)
+
+except (OSError, struct.error):
+    sys.exit(1)
+
+sys.exit(0)
+' "$1"
+}
+
+
 case "${1:-help}" in
 
   help)
@@ -221,7 +327,13 @@ case "${1:-help}" in
       474946383761*|474946383961*) detected="GIF image" ;;
       25504446*) detected="PDF document" ;;
       504b0304*|504b0506*|504b0708*) detected="ZIP archive" ;;
-      1f8b*) detected="GZIP archive" ;;
+      1f8b*)
+        if is_valid_gzip "$target"; then
+          detected="GZIP archive"
+        else
+          detected="Unknown / unrecognized signature"
+        fi
+        ;;
       7f454c46*) detected="ELF executable" ;;
       4d5a*)
         if is_valid_pe "$target"; then
@@ -243,7 +355,13 @@ case "${1:-help}" in
         ;;
       49492a00*) detected="TIFF image (little-endian)" ;;
       4d4d002a*) detected="TIFF image (big-endian)" ;;
-      00000100*) detected="ICO image" ;;
+      00000100*)
+        if is_valid_ico "$target"; then
+          detected="ICO image"
+        else
+          detected="Unknown / unrecognized signature"
+        fi
+        ;;
       53514c69746520666f726d6174203300*) detected="SQLite database" ;;
       *) detected="Unknown / unrecognized signature" ;;
     esac
