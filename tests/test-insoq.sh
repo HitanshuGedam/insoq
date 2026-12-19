@@ -163,7 +163,7 @@ else
     fail "TIFF big-endian signature detection"
 fi
 
-# Tests 15-23: GZIP structural and integrity validation
+# Tests 15-32: GZIP structural and integrity validation
 python3 - "$TEST_DIR" <<'PYFIXTURES'
 import gzip
 import sys
@@ -175,6 +175,37 @@ valid = gzip.compress(b"INSOQ GZIP regression test")
 (directory / "valid.gz").write_bytes(valid)
 (directory / "valid-concatenated.gz").write_bytes(
     gzip.compress(b"first member") + gzip.compress(b"second member")
+)
+
+# GZIP optional fields: FEXTRA, FNAME, FCOMMENT, and FHCRC.
+import struct
+import zlib
+
+payload = b"optional header regression"
+compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+compressed = compressor.compress(payload) + compressor.flush()
+header = (
+    b"\x1f\x8b\x08\x1e"
+    + b"\x00\x00\x00\x00\x00\xff"
+    + struct.pack("<H", 3)
+    + b"XYZ"
+    + b"sample.bin\x00"
+    + b"fixture comment\x00"
+)
+header_crc = zlib.crc32(header) & 0xffff
+trailer = struct.pack(
+    "<II", zlib.crc32(payload) & 0xffffffff, len(payload)
+)
+optional_header_gzip = (
+    header + struct.pack("<H", header_crc) + compressed + trailer
+)
+(directory / "optional-header.gz").write_bytes(optional_header_gzip)
+
+bad_header_crc = bytearray(optional_header_gzip)
+bad_header_crc[len(header)] ^= 0x01
+(directory / "bad-header-crc.gz").write_bytes(bad_header_crc)
+(directory / "truncated-optional-header.gz").write_bytes(
+    b"\x1f\x8b\x08\x08" + b"\x00" * 6 + b"unfinished-name"
 )
 
 bad_crc = bytearray(valid)
@@ -196,10 +227,28 @@ second_member[3] |= 0x20
     first_member + second_member
 )
 
+bad_second_crc = bytearray(gzip.compress(b"second member"))
+bad_second_crc[-8] ^= 0x01
+(directory / "bad-second-crc.gz").write_bytes(
+    first_member + bad_second_crc
+)
+
 (directory / "short-header.gz").write_bytes(valid[:8])
 (directory / "short-trailer.gz").write_bytes(valid[:-4])
 (directory / "highly-compressible.gz").write_bytes(
     gzip.compress(b"A" * (32 * 1024 * 1024))
+)
+(directory / "padded.gz").write_bytes(valid + b"\x00" * (2 * 1024 * 1024 + 17))
+(directory / "trailing-data.gz").write_bytes(valid + b"TRAILING DATA")
+(directory / "exact-limit.gz").write_bytes(
+    gzip.compress(b"A" * (64 * 1024 * 1024), compresslevel=1)
+)
+(directory / "over-limit.gz").write_bytes(
+    gzip.compress(b"A" * (65 * 1024 * 1024), compresslevel=1)
+)
+(directory / "combined-over-limit.gz").write_bytes(
+    gzip.compress(b"A" * (40 * 1024 * 1024), compresslevel=1)
+    + gzip.compress(b"B" * (25 * 1024 * 1024), compresslevel=1)
 )
 PYFIXTURES
 
@@ -208,7 +257,8 @@ expect_format() {
     local fixture="$2"
     local expected="$3"
 
-    if "$INSOQ" analyze "$fixture" 2>/dev/null | grep -F "$expected" >/dev/null; then
+    if "$INSOQ" analyze "$fixture" 2>/dev/null |
+        grep -Fx "  Format: $expected" >/dev/null; then
         pass "$name"
     else
         fail "$name"
@@ -217,15 +267,24 @@ expect_format() {
 
 expect_format "Valid GZIP integrity detection" "$TEST_DIR/valid.gz" "GZIP archive"
 expect_format "Valid concatenated GZIP members detection" "$TEST_DIR/valid-concatenated.gz" "GZIP archive"
+expect_format "GZIP optional-header validation" "$TEST_DIR/optional-header.gz" "GZIP archive"
+expect_format "Corrupted GZIP optional-header CRC rejection" "$TEST_DIR/bad-header-crc.gz" "Unknown / unrecognized signature"
+expect_format "Truncated GZIP optional-header identification" "$TEST_DIR/truncated-optional-header.gz" "GZIP archive (incomplete)"
 expect_format "Highly compressible GZIP integrity detection" "$TEST_DIR/highly-compressible.gz" "GZIP archive"
 expect_format "Corrupted GZIP CRC rejection" "$TEST_DIR/bad-crc.gz" "Unknown / unrecognized signature"
 expect_format "Invalid GZIP method rejection" "$TEST_DIR/bad-method.gz" "Unknown / unrecognized signature"
 expect_format "Reserved GZIP flags rejection" "$TEST_DIR/reserved-flags.gz" "Unknown / unrecognized signature"
 expect_format "Reserved GZIP flags in later member rejection" "$TEST_DIR/invalid-second-member.gz" "Unknown / unrecognized signature"
-expect_format "Truncated GZIP header rejection" "$TEST_DIR/short-header.gz" "Unknown / unrecognized signature"
-expect_format "Truncated GZIP trailer rejection" "$TEST_DIR/short-trailer.gz" "Unknown / unrecognized signature"
+expect_format "Corrupted GZIP CRC in later member rejection" "$TEST_DIR/bad-second-crc.gz" "Unknown / unrecognized signature"
+expect_format "Truncated GZIP header identification" "$TEST_DIR/short-header.gz" "GZIP archive (incomplete)"
+expect_format "Truncated GZIP trailer identification" "$TEST_DIR/short-trailer.gz" "GZIP archive (incomplete)"
+expect_format "GZIP zero-padding identification" "$TEST_DIR/padded.gz" "GZIP archive (trailing zero padding)"
+expect_format "GZIP trailing-data identification" "$TEST_DIR/trailing-data.gz" "GZIP archive (trailing data)"
+expect_format "GZIP exact verification-limit acceptance" "$TEST_DIR/exact-limit.gz" "GZIP archive"
+expect_format "GZIP decompression-limit enforcement" "$TEST_DIR/over-limit.gz" "GZIP archive (not fully verified; size limit)"
+expect_format "Cumulative GZIP decompression-limit enforcement" "$TEST_DIR/combined-over-limit.gz" "GZIP archive (not fully verified; size limit)"
 
-# Tests 24-31: ICO directory and resource validation
+# Tests 33-40: ICO directory and resource validation
 python3 - "$TEST_DIR" <<'PYFIXTURES'
 import struct
 import sys

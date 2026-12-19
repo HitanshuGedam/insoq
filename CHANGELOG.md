@@ -8,6 +8,14 @@ All notable changes to INSOQ will be documented here.
 - Structured analysis summaries.
 - Further input validation and error handling.
 
+## [1.2.5] - 2026-12-19
+
+### Improved
+- Bounded GZIP decompression verification to 64 MiB to limit resource exhaustion.
+- Distinguished incomplete GZIP streams, trailing zero padding, and nonzero trailing data.
+- Preserved integrity verification across concatenated GZIP members, including CRC32 and ISIZE checks.
+- Expanded regression coverage for optional GZIP headers, corrupted members, truncation, and cumulative decompression limits.
+
 ## [1.2.4] - 2026-12-19
 
 ### Improved

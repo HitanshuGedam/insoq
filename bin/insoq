@@ -8,7 +8,7 @@ INSOQ_BIN_DIR="${INSOQ_SOURCE%/*}"
 INSOQ_BIN_DIR="$(cd -- "$INSOQ_BIN_DIR" && pwd)"
 unset INSOQ_SOURCE
 
-INSOQ_VERSION="1.2.4"
+INSOQ_VERSION="1.2.5"
 
 
 is_valid_pe() {
@@ -82,10 +82,24 @@ import sys
 import zlib
 
 CHUNK_SIZE = 1024 * 1024
+MAX_DECOMPRESSED_SIZE = 64 * 1024 * 1024
+
+def trailing_status(f, pending):
+    all_zero = not any(pending)
+
+    while True:
+        chunk = f.read(CHUNK_SIZE)
+        if not chunk:
+            break
+        if any(chunk):
+            all_zero = False
+
+    return 4 if all_zero else 5
 
 try:
     with open(sys.argv[1], "rb") as f:
         pending = b""
+        total_output = 0
 
         while True:
             while len(pending) < 10:
@@ -95,13 +109,15 @@ try:
                 pending += chunk
 
             if not pending:
-                break
+                sys.exit(0)
 
-            if (
-                len(pending) < 10
-                or pending[:3] != b"\x1f\x8b\x08"
-                or pending[3] & 0xe0
-            ):
+            if not pending.startswith(b"\x1f\x8b"):
+                sys.exit(trailing_status(f, pending))
+
+            if len(pending) < 10:
+                sys.exit(2)
+
+            if pending[2] != 8 or pending[3] & 0xe0:
                 sys.exit(1)
 
             decoder = zlib.decompressobj(wbits=31)
@@ -112,14 +128,22 @@ try:
                 if not data:
                     data = f.read(CHUNK_SIZE)
                     if not data:
-                        sys.exit(1)
+                        sys.exit(2)
 
-                decoder.decompress(data, CHUNK_SIZE)
+                remaining = MAX_DECOMPRESSED_SIZE - total_output
+                output = decoder.decompress(
+                    data, min(CHUNK_SIZE, remaining + 1)
+                )
+                total_output += len(output)
+
+                if total_output > MAX_DECOMPRESSED_SIZE:
+                    sys.exit(3)
 
                 if decoder.eof:
                     pending = decoder.unused_data
-                else:
-                    data = decoder.unconsumed_tail
+                    break
+
+                data = decoder.unconsumed_tail
 
 except (OSError, EOFError, zlib.error):
     sys.exit(1)
@@ -127,7 +151,6 @@ except (OSError, EOFError, zlib.error):
 sys.exit(0)
 ' "$1"
 }
-
 
 is_valid_ico() {
   python3 -c '
@@ -331,7 +354,14 @@ case "${1:-help}" in
         if is_valid_gzip "$target"; then
           detected="GZIP archive"
         else
-          detected="Unknown / unrecognized signature"
+          gzip_status=$?
+          case "$gzip_status" in
+            2) detected="GZIP archive (incomplete)" ;;
+            3) detected="GZIP archive (not fully verified; size limit)" ;;
+            4) detected="GZIP archive (trailing zero padding)" ;;
+            5) detected="GZIP archive (trailing data)" ;;
+            *) detected="Unknown / unrecognized signature" ;;
+          esac
         fi
         ;;
       7f454c46*) detected="ELF executable" ;;

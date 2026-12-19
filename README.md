@@ -15,7 +15,7 @@ INSOQ brings essential file-analysis operations together in a simple terminal in
 ## Features
 
 - **File identification** — identify file types using the system `file` utility.
-- **Magic-byte inspection** — recognize signatures for PNG, JPEG, GIF, PDF, ZIP, GZIP, ELF, Windows executables, 7-Zip, RAR, BMP, TIFF, ICO, and SQLite. Validate GZIP stream integrity (including concatenated members), BMP and PE structure, and ICO directory and resource boundaries.
+- **Magic-byte inspection** — recognize signatures for PNG, JPEG, GIF, PDF, ZIP, GZIP, ELF, Windows executables, 7-Zip, RAR, BMP, TIFF, ICO, and SQLite. Validate GZIP stream integrity (including concatenated members), enforce a 64 MiB decompression verification limit, distinguish incomplete streams and trailing data, and validate BMP, PE, and ICO structures.
 - **File metadata** — display file size, analysis timestamp, and SHA-256 hash.
 - **String extraction** — extract readable strings from files.
 - **Hexadecimal preview** — inspect the first 128 bytes of a file.
