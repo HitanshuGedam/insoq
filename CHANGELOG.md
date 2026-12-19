@@ -4,13 +4,15 @@ All notable changes to INSOQ will be documented here.
 
 ## [Unreleased]
 
-### Improved
-- Structural and integrity validation for GZIP streams, including concatenated members.
-- Structural validation for ICO directories and image-resource boundaries.
-
 ### Planned
 - Structured analysis summaries.
 - Further input validation and error handling.
+
+## [1.2.4] - 2026-12-19
+
+### Improved
+- Structural and integrity validation for GZIP streams, including concatenated members.
+- Structural validation for ICO directories and image-resource boundaries.
 
 ## [1.2.3] - 2026-12-12
 
